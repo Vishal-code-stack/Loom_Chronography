@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>G1232: Loom Chronograph</title>
+<style>
+  :root {
+    --bg: #120f17;
+    --panel: rgba(24, 19, 32, 0.92);
+    --panel-border: rgba(217, 169, 98, 0.38);
+    --gold: #e6b86a;
+    --gold-dim: #9c7a42;
+    --cyan: #5ce1e6;
+    --rose: #f26d7d;
+    --emerald: #5ee6a8;
+    --text: #f7efe2;
+    --muted: #b8a898;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at 50% 25%, #261e30 0%, #120f17 70%, #0b090e 100%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #game-wrap {
+    position: relative;
+    width: 100vw; height: 100vh;
+    max-width: 1280px; max-height: 760px;
+    aspect-ratio: 16 / 9.5;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+    border: 1px solid rgba(230,184,106,0.22);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #14101a;
+  }
+  canvas {
+    display: block;
+    width: 100%; height: 100%;
+    cursor: pointer;
+  }
+  .hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 12px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(16,12,22,0.85) 0%, rgba(16,12,22,0) 100%);
+    z-index: 4;
+  }
+  .hud-group { display: flex; gap: 10px; align-items: center; }
+  .pill {
+    pointer-events: auto;
+    background: rgba(24, 19, 32, 0.86);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .pill b { color: var(--gold); font-weight: 700; }
+  .btn-icon {
+    pointer-events: auto;
+    background: rgba(24, 19, 32, 0.88);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s;
+  }
+  .btn-icon:hover { border-color: var(--gold); transform: translateY(-1px); }
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(12, 9, 18, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+    padding: 20px;
+  }
+  .hidden { display: none !important; }
+  .card {
+    width: 100%; max-width: 520px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    padding: 28px 30px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+    text-align: center;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--gold);
+    border: 1px solid rgba(230,184,106,0.4);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 4px 0 8px;
+    font-size: 32px;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #f7efe2, #e6b86a, #5ce1e6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  p.sub {
+    margin: 0 0 20px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .btn-row { display: flex; flex-direction: column; gap: 10px; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button.primary, button.secondary {
+    border: none; border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: transform 0.12s, filter 0.15s, border-color 0.15s;
+  }
+  button.primary {
+    background: linear-gradient(135deg, #e6b86a, #c78b36);
+    color: #17121c;
+    box-shadow: 0 6px 20px rgba(230,184,106,0.3);
+  }
+  button.secondary {
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    border: 1px solid rgba(230,184,106,0.28);
+  }
+  button.primary:hover, button.secondary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    margin: 16px 0 20px;
+  }
+  .stat-box {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(230,184,106,0.18);
+    border-radius: 12px;
+    padding: 10px 8px;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .stat-box .val { font-size: 20px; font-weight: 700; color: var(--gold); margin-top: 2px; }
+  .setting-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-size: 14px;
+  }
+  .setting-row input[type="range"] { width: 150px; accent-color: var(--gold); }
+  .touch-bar {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; z-index: 5;
+  }
+  .touch-btn {
+    background: rgba(24, 19, 32, 0.85);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  .touch-btn:active { transform: scale(0.95); border-color: var(--cyan); }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game" width="1200" height="712"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-group">
+      <div class="pill">LOOM <b id="hud-level">1/2</b></div>
+      <div class="pill">SYNC <b id="hud-sync">0/4</b></div>
+      <div class="pill">SCORE <b id="hud-score">0</b></div>
+    </div>
+    <div class="hud-group">
+      <div class="pill">INTEGRITY <b id="hud-hp">100%</b></div>
+      <div class="pill">TIME <b id="hud-time">90s</b></div>
+      <button class="btn-icon" id="btn-pause" title="Pause (P / Esc)">⏸</button>
+      <button class="btn-icon" id="btn-mute" title="Toggle Audio">🔊</button>
+    </div>
+  </div>
+
+  <!-- On-screen quick controls for touch/mouse -->
+  <div id="touch-bar" class="touch-bar hidden">
+    <button class="touch-btn" id="tc-left">◀ Split Left (A / Click Left)</button>
+    <button class="touch-btn" id="tc-pulse">✦ Sync Pulse (Space)</button>
+    <button class="touch-btn" id="tc-right">Split Right (D / Click Right) ▶</button>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menu-screen" class="overlay">
+    <div class="card">
+      <div class="badge">G1232 • Physics Puzzle</div>
+      <h1>LOOM CHRONOGRAPH</h1>
+      <p class="sub">
+        Split lap-hands across the shuttle-weft chronograph array. Synchronize staggered relays to the master beat and balance supply throughput between competing output chutes.
+      </p>
+      <div class="btn-row">
+        <button class="primary" id="btn-play">PLAY LOOM 01</button>
+        <div class="btn-grid">
+          <button class="secondary" id="btn-levels">LEVEL SELECT</button>
+          <button class="secondary" id="btn-settings">SETTINGS</button>
+          <button class="secondary" id="btn-achieve">ACHIEVEMENTS</button>
+          <button class="secondary" id="btn-credits">CREDITS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Select -->
+  <div id="levels-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Tapestry Weaving Lofts</div>
+      <h1>SELECT LOOM</h1>
+      <p class="sub">Choose a chronograph chamber to weave.</p>
+      <div class="btn-row">
+        <button class="primary" id="sel-lvl-1">Loom 01: Two-Node Intro (No Warp Threads)</button>
+        <button class="secondary" id="sel-lvl-2">Loom 02: Tangled Warp Finale</button>
+        <button class="secondary" id="btn-levels-back">Back to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Configuration</div>
+      <h1>SETTINGS</h1>
+      <div class="setting-row">
+        <span>Music & Metronome</span>
+        <input type="range" id="set-music" min="0" max="1" step="0.05" value="0.5">
+      </div>
+      <div class="setting-row">
+        <span>SFX Volume</span>
+        <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="0.7">
+      </div>
+      <div class="setting-row">
+        <span>Screen Shake</span>
+        <input type="checkbox" id="set-shake" checked>
+      </div>
+      <div class="btn-row" style="margin-top:18px;">
+        <button class="primary" id="btn-settings-back">Save & Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements -->
+  <div id="achieve-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Guild Ledger</div>
+      <h1>ACHIEVEMENTS</h1>
+      <div id="achieve-list" style="text-align:left; font-size:13px; color:var(--muted); margin:12px 0 18px; line-height:1.8;"></div>
+      <button class="primary" id="btn-achieve-back">Back to Menu</button>
+    </div>
+  </div>
+
+  <!-- Credits -->
+  <div id="credits-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Atelier Info</div>
+      <h1>CREDITS</h1>
+      <p class="sub">
+        <strong>G1232: Loom Chronograph</strong><br>
+        Original HTML5 Canvas + Web Audio API 2D Physics Puzzle.<br>
+        Zero external assets or libraries. Press <b>F1</b> in-game for the debug overlay.
+      </p>
+      <button class="primary" id="btn-credits-back">Back to Menu</button>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Time Suspended</div>
+      <h1>PAUSED</h1>
+      <div class="btn-row">
+        <button class="primary" id="btn-resume">RESUME</button>
+        <button class="secondary" id="btn-restart-pause">RESTART LOOM</button>
+        <button class="secondary" id="btn-menu-pause">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Level Complete -->
+  <div id="win-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" id="win-badge">TAPESTRY BALANCED</div>
+      <h1 id="win-title">LOOM COMPLETE</h1>
+      <div id="win-stars" style="font-size:28px; color:var(--gold); margin-bottom:6px;">★★★</div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="lbl">Score</div><div class="val" id="win-score">0</div></div>
+        <div class="stat-box"><div class="lbl">Balance</div><div class="val" id="win-bal">100%</div></div>
+        <div class="stat-box"><div class="lbl">Time Left</div><div class="val" id="win-time">0s</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="btn-next-lvl">NEXT LOOM</button>
+        <button class="secondary" id="btn-retry-win">REPLAY</button>
+        <button class="secondary" id="btn-menu-win">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="lose-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" style="color:var(--rose); border-color:rgba(242,109,125,0.4);">LOOM DESYNCHRONIZED</div>
+      <h1>GAME OVER</h1>
+      <p class="sub" id="lose-reason">Supply throughput collapsed or warp threads severed integrity.</p>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="lbl">Score</div><div class="val" id="lose-score">0</div></div>
+        <div class="stat-box"><div class="lbl">Synced</div><div class="val" id="lose-sync">0/4</div></div>
+        <div class="stat-box"><div class="lbl">Integrity</div><div class="val" id="lose-hp">0%</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="btn-retry-lose">INSTANT RESTART</button>
+        <button class="secondary" id="btn-menu-lose">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. CONFIG — All tuning values in one place
+     ========================================================= */
+  const CONFIG = {
+    W: 1200,
+    H: 712,
+    FIXED_DT: 1 / 60,
+    BPM: 96,
+    BEAT_WINDOW: 0.24,        // forgiving sync window in seconds
+    CHUTE_MIN_DIFF: 45,       // max safe imbalance before warning
+    MAX_PARTICLES: 120,
+    SHAKE_DECAY: 18,
+    SAVE_KEY: 'g1232_loom_chronograph_v1',
+    LEVELS: [
+      {
+        id: 1,
+        name: 'Loom 01: Two-Node Intro',
+        timeLimit: 95,
+        targetSync: 6,
+        shuttleSpeed: 210,
+        warpThreads: [],
+        relays: [
+          { x: 430, y: 270, side: 'left', phaseOffset: 0 },
+          { x: 770, y: 270, side: 'right', phaseOffset: 0.5 }
+        ],
+        chutes: { leftX: 280, rightX: 920, y: 590 }
+      },
+      {
+        id: 2,
+        name: 'Loom 02: Tangled Warp Finale',
+        timeLimit: 90,
+        targetSync: 10,
+        shuttleSpeed: 255,
+        warpThreads: [
+          { x: 470, y: 390, w: 120, h: 16, amp: 85, speed: 1.9, phase: 0 },
+          { x: 730, y: 455, w: 125, h: 16, amp: 95, speed: 2.3, phase: 1.6 },
+          { x: 600, y: 315, w: 110, h: 16, amp: 130, speed: 1.5, phase: 3.1 }
+        ],
+        relays: [
+          { x: 400, y: 265, side: 'left', phaseOffset: 0 },
+          { x: 800, y: 265, side: 'right', phaseOffset: 0.5 }
+        ],
+        chutes: { leftX: 260, rightX: 940, y: 595 }
+      }
+    ]
+  };
+
+  /* =========================================================
+     2. SAVE MANAGER — Safe localStorage persistence
+     ========================================================= */
+  const Save = {
+    data: {
+      bestScore: 0,
+      unlocked: 2,
+      achievements: { firstSync: false, loom1: false, loom2: false, perfectBal: false },
+      musicVol: 0.5,
+      sfxVol: 0.7,
+      shake: true
+    },
+    load() {
+      try {
+        const raw = localStorage.getItem(CONFIG.SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            this.data = { ...this.data, ...parsed, achievements: { ...this.data.achievements, ...(parsed.achievements || {}) } };
+          }
+        }
+      } catch (_) {}
+    },
+    save() {
+      try {
+        localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(this.data));
+      } catch (_) {}
+    }
+  };
+  Save.load();
+
+  /* =========================================================
+     3. AUDIO ENGINE — Procedural Web Audio API SFX & Beat
+     ========================================================= */
+  const AudioEngine = {
+    ctx: null,
+    muted: false,
+    unlocked: false,
+    unlock() {
+      if (this.unlocked) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.unlocked = true;
+      } catch (_) {}
+    },
+    tone(freq, dur, type = 'sine', vol = 0.2, slide = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+      gain.gain.setValueAtTime(Math.max(0.0001, vol), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    },
+    beatTick(accent = false) {
+      this.tone(accent ? 520 : 340, 0.06, 'triangle', 0.14 * Save.data.musicVol, accent ? 260 : 180);
+    },
+    syncGood() {
+      this.tone(523.25, 0.14, 'triangle', 0.25 * Save.data.sfxVol, 783.99);
+      setTimeout(() => this.tone(659.25, 0.18, 'sine', 0.18 * Save.data.sfxVol, 1046.5), 60);
+    },
+    syncMiss() {
+      this.tone(175, 0.18, 'sawtooth', 0.18 * Save.data.sfxVol, 95);
+    },
+    warpHit() {
+      this.tone(130, 0.24, 'square', 0.22 * Save.data.sfxVol, 55);
+    },
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+        setTimeout(() => this.tone(f, 0.25, 'triangle', 0.2 * Save.data.sfxVol), i * 95)
+      );
+    },
+    lose() {
+      [260, 210, 160].forEach((f, i) =>
+        setTimeout(() => this.tone(f, 0.28, 'sawtooth', 0.16 * Save.data.sfxVol), i * 120)
+      );
+    }
+  };
+
+  /* =========================================================
+     4. OBJECT POOLING — Particles & Shuttles
+     ========================================================= */
+  const particles = [];
+  function spawnParticles(x, y, color, count = 12, speed = 150) {
+    for (let i = 0; i < count; i++) {
+      if (particles.length >= CONFIG.MAX_PARTICLES) particles.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.9) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        size: 2.5 + Math.random() * 4,
+        color
+      });
+    }
+  }
+
+  /* =========================================================
+     5. GAME STATE & CORE VARIABLES
+     ========================================================= */
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  let state = 'menu'; // menu | playing | paused | win | lose
+  let levelIdx = 0;
+  let score = 0;
+  let synced = 0;
+  let targetSync = 6;
+  let hp = 100;
+  let timeLeft = 95;
+  let beatTimer = 0;
+  let beatPhase = 0;
+  let beatCount = 0;
+  let shakeMag = 0;
+  let flashAlpha = 0;
+  let debugMode = false;
+  let fps = 60, frameCount = 0, fpsTimer = 0;
+
+  // Player lap-hand & chronograph state
+  let leftHandAngle = 0;
+  let rightHandAngle = Math.PI;
+  let splitBias = 0; // -1 = left chute, +1 = right chute
+  let leftChuteFill = 0;
+  let rightChuteFill = 0;
+  let shuttles = [];
+  let warpThreads = [];
+  let relays = [];
+  let spawnCooldown = 0;
+  let invulnTimer = 0;
+
+  const keys = {};
+
+  function loadLevel(idx) {
+    levelIdx = idx;
+    const lvl = CONFIG.LEVELS[idx];
+    targetSync = lvl.targetSync;
+    timeLeft = lvl.timeLimit;
+    synced = 0;
+    hp = 100;
+    score = idx === 0 ? 0 : score;
+    beatTimer = 0;
+    beatPhase = 0;
+    beatCount = 0;
+    leftChuteFill = 0;
+    rightChuteFill = 0;
+    splitBias = 0;
+    shuttles = [];
+    particles.length = 0;
+    spawnCooldown = 0.6;
+    invulnTimer = 0;
+    warpThreads = lvl.warpThreads.map(w => ({ ...w, baseX: w.x }));
+    relays = lvl.relays.map(r => ({ ...r, pulse: 0, lit: 0 }));
+    updateHUD();
+  }
+
+  function startGame(idx) {
+    AudioEngine.unlock();
+    loadLevel(idx);
+    state = 'playing';
+    hideAllOverlays();
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('touch-bar').classList.remove('hidden');
+  }
+
+  function hideAllOverlays() {
+    ['menu-screen','levels-screen','settings-screen','achieve-screen','credits-screen','pause-screen','win-screen','lose-screen']
+      .forEach(id => document.getElementById(id).classList.add('hidden'));
+  }
+
+  function showOverlay(id) {
+    hideAllOverlays();
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  function updateHUD() {
+    document.getElementById('hud-level').textContent = `${levelIdx + 1}/${CONFIG.LEVELS.length}`;
+    document.getElementById('hud-sync').textContent = `${synced}/${targetSync}`;
+    document.getElementById('hud-score').textContent = `${score}`;
+    document.getElementById('hud-hp').textContent = `${Math.max(0, Math.round(hp))}%`;
+    document.getElementById('hud-time').textContent = `${Math.ceil(timeLeft)}s`;
+  }
+
+  /* =========================================================
+     6. ACTIONS: SPLIT HANDS & SYNC PULSE
+     ========================================================= */
+  function triggerSyncPulse() {
+    if (state !== 'playing') return;
+    AudioEngine.unlock();
+    const beatDur = 60 / CONFIG.BPM;
+    const distToBeat = Math.min(beatPhase, 1 - beatPhase) * beatDur;
+    const hitGood = distToBeat <= CONFIG.BEAT_WINDOW;
+
+    if (hitGood) {
+      synced++;
+      score += 150 + Math.round((1 - distToBeat / CONFIG.BEAT_WINDOW) * 100);
+      Save.data.achievements.firstSync = true;
+      AudioEngine.syncGood();
+      relays.forEach(r => {
+        r.pulse = 1;
+        r.lit = 1;
+        spawnParticles(r.x, r.y, r.side === 'left' ? '#5ce1e6' : '#e6b86a', 14, 170);
+      });
+      // Release a balanced pair of golden weft shuttles
+      spawnShuttle('left');
+      spawnShuttle('right');
+      shakeMag = Math.max(shakeMag, 4);
+      if (synced >= targetSync) {
+        triggerWin();
+      }
+    } else {
+      hp -= 10;
+      AudioEngine.syncMiss();
+      flashAlpha = 0.25;
+      shakeMag = Math.max(shakeMag, 8);
+      spawnParticles(CONFIG.W / 2, 270, '#f26d7d', 10, 140);
+      if (hp <= 0) triggerLose('Off-beat pulses strained the chronograph gears.');
+    }
+    updateHUD();
+  }
+
+  function spawnShuttle(preferredSide = null) {
+    const lvl = CONFIG.LEVELS[levelIdx];
+    const side = preferredSide || (Math.random() < 0.5 + splitBias * 0.35 ? 'right' : 'left');
+    const startX = side === 'left' ? 430 : 770;
+    const targetX = side === 'left' ? lvl.chutes.leftX : lvl.chutes.rightX;
+    shuttles.push({
+      x: startX,
+      y: 285,
+      vx: (targetX - startX) * 0.45 + (Math.random() - 0.5) * 40,
+      vy: lvl.shuttleSpeed,
+      side,
+      r: 12,
+      color: side === 'left' ? '#5ce1e6' : '#e6b86a'
+    });
+  }
+
+  function triggerWin() {
+    state = 'win';
+    AudioEngine.win();
+    const balDiff = Math.abs(leftChuteFill - rightChuteFill);
+    const balPct = Math.max(0, 100 - Math.round(balDiff * 1.4));
+    const stars = balPct >= 80 && hp >= 70 ? '★★★' : balPct >= 55 ? '★★☆' : '★☆☆';
+    if (levelIdx === 0) Save.data.achievements.loom1 = true;
+    if (levelIdx === 1) Save.data.achievements.loom2 = true;
+    if (balPct >= 85) Save.data.achievements.perfectBal = true;
+    if (score > Save.data.bestScore) Save.data.bestScore = score;
+    Save.save();
+
+    document.getElementById('win-title').textContent = levelIdx === 0 ? 'LOOM 01 COMPLETE' : 'TAPESTRY MASTERED';
+    document.getElementById('win-stars').textContent = stars;
+    document.getElementById('win-score').textContent = score;
+    document.getElementById('win-bal').textContent = `${balPct}%`;
+    document.getElementById('win-time').textContent = `${Math.ceil(timeLeft)}s`;
+    document.getElementById('btn-next-lvl').textContent = levelIdx === 0 ? 'NEXT LOOM (02)' : 'PLAY LOOM 01 AGAIN';
+    showOverlay('win-screen');
+  }
+
+  function triggerLose(reason) {
+    state = 'lose';
+    AudioEngine.lose();
+    if (score > Save.data.bestScore) Save.data.bestScore = score;
+    Save.save();
+    document.getElementById('lose-reason').textContent = reason;
+    document.getElementById('lose-score').textContent = score;
+    document.getElementById('lose-sync').textContent = `${synced}/${targetSync}`;
+    document.getElementById('lose-hp').textContent = `${Math.max(0, Math.round(hp))}%`;
+    showOverlay('lose-screen');
+  }
+
+  /* =========================================================
+     7. UPDATE LOOP (Fixed Timestep)
+     ========================================================= */
+  function update(dt) {
+    if (state !== 'playing') return;
+
+    // Input for splitting lap-hands
+    if (keys['KeyA'] || keys['ArrowLeft']) splitBias = Math.max(-1, splitBias - dt * 2.6);
+    if (keys['KeyD'] || keys['ArrowRight']) splitBias = Math.min(1, splitBias + dt * 2.6);
+
+    // Master beat clock
+    const beatDur = 60 / CONFIG.BPM;
+    beatTimer += dt;
+    beatPhase = (beatTimer % beatDur) / beatDur;
+    if (beatTimer >= beatDur) {
+      beatTimer -= beatDur;
+      beatCount++;
+      AudioEngine.beatTick(beatCount % 4 === 0);
+    }
+
+    // Rotate chronograph lap-hands smoothly with split bias
+    leftHandAngle += dt * (2.2 - splitBias * 0.9);
+    rightHandAngle += dt * (2.2 + splitBias * 0.9);
+
+    // Relays pulse decay
+    relays.forEach(r => {
+      r.pulse = Math.max(0, r.pulse - dt * 2.5);
+      r.lit = Math.max(0, r.lit - dt * 1.1);
+    });
+
+    // Time limit
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      triggerLose('The master loom clock ran out of time.');
+      return;
+    }
+
+    // Invulnerability & effects
+    invulnTimer = Math.max(0, invulnTimer - dt);
+    shakeMag = Math.max(0, shakeMag - dt * CONFIG.SHAKE_DECAY);
+    flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
+
+    // Move tangled warp threads (Level 2)
+    warpThreads.forEach(w => {
+      w.phase += dt * w.speed;
+      w.x = w.baseX + Math.sin(w.phase) * w.amp;
+    });
+
+    // Periodic supply shuttles
+    spawnCooldown -= dt;
+    if (spawnCooldown <= 0 && shuttles.length < 10) {
+      spawnShuttle();
+      spawnCooldown = levelIdx === 0 ? 1.9 : 1.45;
+    }
+
+    // Update shuttles & collisions
+    const lvl = CONFIG.LEVELS[levelIdx];
+    for (let i = shuttles.length - 1; i >= 0; i--) {
+      const s = shuttles[i];
+      // Split-bias gently guides shuttles toward chosen chute
+      s.vx += splitBias * 260 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.x = Math.max(90, Math.min(CONFIG.W - 90, s.x));
+
+      // Check tangled warp thread collision
+      let hitWarp = false;
+      for (const w of warpThreads) {
+        if (Math.abs(s.x - w.x) < w.w / 2 + s.r && Math.abs(s.y - w.y) < w.h / 2 + s.r) {
+          hitWarp = true;
+          break;
+        }
+      }
+      if (hitWarp) {
+        spawnParticles(s.x, s.y, '#f26d7d', 12, 160);
+        if (invulnTimer <= 0) {
+          hp -= 15;
+          invulnTimer = 0.45;
+          flashAlpha = 0.32;
+          shakeMag = 10;
+          AudioEngine.warpHit();
+          if (hp <= 0) {
+            triggerLose('Tangled warp threads severed loom integrity.');
+            return;
+          }
+        }
+        shuttles.splice(i, 1);
+        continue;
+      }
+
+      // Check output chutes
+      if (s.y >= lvl.chutes.y - 16) {
+        const distL = Math.abs(s.x - lvl.chutes.leftX);
+        const distR = Math.abs(s.x - lvl.chutes.rightX);
+        if (distL < 85) {
+          leftChuteFill += 10;
+          score += 40;
+          spawnParticles(lvl.chutes.leftX, lvl.chutes.y, '#5ce1e6', 8, 120);
+        } else if (distR < 85) {
+          rightChuteFill += 10;
+          score += 40;
+          spawnParticles(lvl.chutes.rightX, lvl.chutes.y, '#e6b86a', 8, 120);
+        } else {
+          hp -= 6;
+          spawnParticles(s.x, lvl.chutes.y, '#f26d7d', 6, 90);
+          if (hp <= 0) {
+            triggerLose('Too many shuttles missed the output chutes.');
+            return;
+          }
+        }
+        shuttles.splice(i, 1);
+      }
+    }
+
+    // Imbalance check
+    if (Math.abs(leftChuteFill - rightChuteFill) > CONFIG.CHUTE_MIN_DIFF + 35) {
+      triggerLose('Output chutes became critically imbalanced.');
+      return;
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  /* =========================================================
+     8. RENDER — Tapestry Loft Atmosphere & Chronograph Art
+     ========================================================= */
+  function draw() {
+    ctx.save();
+    if (Save.data.shake && shakeMag > 0.2) {
+      ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+    }
+
+    // Background tapestry loft gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, CONFIG.H);
+    bg.addColorStop(0, '#181224');
+    bg.addColorStop(0.55, '#120e1c');
+    bg.addColorStop(1, '#0b0811');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+
+    // Subtle parallax vertical loom strings
+    ctx.strokeStyle = 'rgba(230,184,106,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 40; x < CONFIG.W; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x + Math.sin(leftHandAngle * 0.3 + x) * 2, 0);
+      ctx.lineTo(x, CONFIG.H);
+      ctx.stroke();
+    }
+
+    // Top loom crossbar
+    ctx.fillStyle = '#2a2034';
+    ctx.fillRect(80, 96, CONFIG.W - 160, 14);
+    ctx.strokeStyle = 'rgba(230,184,106,0.35)';
+    ctx.strokeRect(80, 96, CONFIG.W - 160, 14);
+
+    // Master beat ring at center
+    const beatScale = 1 + Math.pow(1 - beatPhase, 3) * 0.28;
+    const isWindow = Math.min(beatPhase, 1 - beatPhase) * (60 / CONFIG.BPM) <= CONFIG.BEAT_WINDOW;
+    ctx.save();
+    ctx.translate(CONFIG.W / 2, 265);
+    ctx.beginPath();
+    ctx.arc(0, 0, 56 * beatScale, 0, Math.PI * 2);
+    ctx.strokeStyle = isWindow ? '#5ee6a8' : 'rgba(230,184,106,0.35)';
+    ctx.lineWidth = isWindow ? 4 : 2;
+    ctx.stroke();
+    ctx.fillStyle = isWindow ? 'rgba(94,230,168,0.18)' : 'rgba(230,184,106,0.06)';
+    ctx.fill();
+    ctx.fillStyle = isWindow ? '#5ee6a8' : '#e6b86a';
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(isWindow ? 'SYNC NOW!' : 'BEAT', 0, 5);
+    ctx.restore();
+
+    // Draw Chronograph Relays
+    relays.forEach(r => {
+      const col = r.side === 'left' ? '#5ce1e6' : '#e6b86a';
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      // Outer dial
+      ctx.beginPath();
+      ctx.arc(0, 0, 62 + r.pulse * 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(24,18,34,0.85)';
+      ctx.fill();
+      ctx.strokeStyle = r.lit > 0.2 ? '#5ee6a8' : col;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Rotating lap-hand
+      const ang = r.side === 'left' ? leftHandAngle : rightHandAngle;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * 48, Math.sin(ang) * 48);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      // Center pin
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#f7efe2';
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Tangled warp threads (Level 2 hazards)
+    warpThreads.forEach(w => {
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.fillStyle = 'rgba(242,109,125,0.22)';
+      ctx.strokeStyle = '#f26d7d';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-w.w / 2, -w.h / 2, w.w, w.h, 8);
+      ctx.fill();
+      ctx.stroke();
+      // Hazard diagonal stripes (not color alone)
+      ctx.beginPath();
+      for (let sx = -w.w / 2 + 8; sx < w.w / 2 - 4; sx += 16) {
+        ctx.moveTo(sx, -w.h / 2);
+        ctx.lineTo(sx + 8, w.h / 2);
+      }
+      ctx.strokeStyle = 'rgba(255,220,225,0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Output chutes
+    const lvl = CONFIG.LEVELS[levelIdx];
+    drawChute(lvl.chutes.leftX, lvl.chutes.y, '#5ce1e6', 'LEFT CHUTE', leftChuteFill);
+    drawChute(lvl.chutes.rightX, lvl.chutes.y, '#e6b86a', 'RIGHT CHUTE', rightChuteFill);
+
+    // Split bias indicator bar
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(CONFIG.W / 2 - 140, 622, 280, 10);
+    const markerX = CONFIG.W / 2 + splitBias * 130;
+    ctx.fillStyle = '#5ee6a8';
+    ctx.beginPath();
+    ctx.arc(markerX, 627, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b8a898';
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SPLIT BIAS  (A / D  or  Touch)', CONFIG.W / 2, 650);
+    ctx.restore();
+
+    // Shuttles
+    shuttles.forEach(s => {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Particles
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Damage flash
+    if (flashAlpha > 0) {
+      ctx.fillStyle = `rgba(242,109,125,${flashAlpha})`;
+      ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+    }
+
+    // F1 Debug overlay
+    if (debugMode) {
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(14, 60, 210, 86);
+      ctx.fillStyle = '#5ee6a8';
+      ctx.font = '12px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`FPS: ${fps}`, 24, 80);
+      ctx.fillText(`Shuttles: ${shuttles.length}`, 24, 98);
+      ctx.fillText(`Particles: ${particles.length}`, 24, 116);
+      ctx.fillText(`Bias: ${splitBias.toFixed(2)} | Bal: ${Math.abs(leftChuteFill - rightChuteFill)}`, 24, 134);
+    }
+
+    ctx.restore();
+  }
+
+  function drawChute(x, y, color, label, fill) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(24,18,34,0.9)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-78, -22, 156, 44, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const pct = Math.min(1, fill / 120);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(-74, -18, 148 * pct, 36);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = '#f7efe2';
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${label}: ${fill}`, 0, 4);
+    ctx.restore();
+  }
+
+  /* =========================================================
+     9. MAIN LOOP (Fixed Timestep + RAF)
+     ========================================================= */
+  let lastTime = 0, accumulator = 0;
+  function loop(ts) {
+    if (!lastTime) lastTime = ts;
+    const delta = Math.min(0.1, (ts - lastTime) / 1000);
+    lastTime = ts;
+    accumulator += delta;
+    while (accumulator >= CONFIG.FIXED_DT) {
+      update(CONFIG.FIXED_DT);
+      accumulator -= CONFIG.FIXED_DT;
+    }
+    draw();
+    frameCount++;
+    fpsTimer += delta;
+    if (fpsTimer >= 0.5) {
+      fps = Math.round(frameCount / fpsTimer);
+      frameCount = 0;
+      fpsTimer = 0;
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* =========================================================
+     10. INPUT & UI BINDINGS
+     ========================================================= */
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') { e.preventDefault(); triggerSyncPulse(); }
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (state === 'playing') { state = 'paused'; showOverlay('pause-screen'); }
+      else if (state === 'paused') { state = 'playing'; hideAllOverlays(); }
+    }
+    if (e.code === 'F1') { e.preventDefault(); debugMode = !debugMode; }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') {
+      state = 'paused';
+      showOverlay('pause-screen');
+    }
+  });
+
+  // Mouse / touch on canvas triggers sync pulse or shifts split
+  canvas.addEventListener('pointerdown', e => {
+    if (state !== 'playing') return;
+    AudioEngine.unlock();
+    const rect = canvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    if (nx < 0.35) splitBias = Math.max(-1, splitBias - 0.35);
+    else if (nx > 0.65) splitBias = Math.min(1, splitBias + 0.35);
+    else triggerSyncPulse();
+  });
+
+  // Touch bar buttons
+  document.getElementById('tc-left').addEventListener('click', () => { splitBias = Math.max(-1, splitBias - 0.45); });
+  document.getElementById('tc-right').addEventListener('click', () => { splitBias = Math.min(1, splitBias + 0.45); });
+  document.getElementById('tc-pulse').addEventListener('click', triggerSyncPulse);
+
+  // Menu & overlays
+  document.getElementById('btn-play').addEventListener('click', () => startGame(0));
+  document.getElementById('btn-levels').addEventListener('click', () => showOverlay('levels-screen'));
+  document.getElementById('btn-levels-back').addEventListener('click', () => showOverlay('menu-screen'));
+  document.getElementById('sel-lvl-1').addEventListener('click', () => startGame(0));
+  document.getElementById('sel-lvl-2').addEventListener('click', () => startGame(1));
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    document.getElementById('set-music').value = Save.data.musicVol;
+    document.getElementById('set-sfx').value = Save.data.sfxVol;
+    document.getElementById('set-shake').checked = Save.data.shake;
+    showOverlay('settings-screen');
+  });
+  document.getElementById('btn-settings-back').addEventListener('click', () => {
+    Save.data.musicVol = parseFloat(document.getElementById('set-music').value);
+    Save.data.sfxVol = parseFloat(document.getElementById('set-sfx').value);
+    Save.data.shake = document.getElementById('set-shake').checked;
+    Save.save();
+    showOverlay('menu-screen');
+  });
+  document.getElementById('btn-achieve').addEventListener('click', () => {
+    const a = Save.data.achievements;
+    document.getElementById('achieve-list').innerHTML = [
+      `${a.firstSync ? '✅' : '⬜'} <b>First Resonance</b> — Land your first on-beat relay sync`,
+      `${a.loom1 ? '✅' : '⬜'} <b>Apprentice Weaver</b> — Complete Loom 01`,
+      `${a.loom2 ? '✅' : '⬜'} <b>Master Chronographer</b> — Complete Loom 02`,
+      `${a.perfectBal ? '✅' : '⬜'} <b>Golden Symmetry</b> — Finish with 85%+ chute balance`,
+      `<br><b>Best Score:</b> ${Save.data.bestScore}`
+    ].join('<br>');
+    showOverlay('achieve-screen');
+  });
+  document.getElementById('btn-achieve-back').addEventListener('click', () => showOverlay('menu-screen'));
+  document.getElementById('btn-credits').addEventListener('click', () => showOverlay('credits-screen'));
+  document.getElementById('btn-credits-back').addEventListener('click', () => showOverlay('menu-screen'));
+
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    if (state === 'playing') { state = 'paused'; showOverlay('pause-screen'); }
+  });
+  document.getElementById('btn-mute').addEventListener('click', () => {
+    AudioEngine.muted = !AudioEngine.muted;
+    document.getElementById('btn-mute').textContent = AudioEngine.muted ? '🔇' : '🔊';
+  });
+  document.getElementById('btn-resume').addEventListener('click', () => { state = 'playing'; hideAllOverlays(); });
+  document.getElementById('btn-restart-pause').addEventListener('click', () => startGame(levelIdx));
+  document.getElementById('btn-menu-pause').addEventListener('click', () => { state = 'menu'; showOverlay('menu-screen'); });
+
+  document.getElementById('btn-next-lvl').addEventListener('click', () => startGame(levelIdx === 0 ? 1 : 0));
+  document.getElementById('btn-retry-win').addEventListener('click', () => startGame(levelIdx));
+  document.getElementById('btn-menu-win').addEventListener('click', () => { state = 'menu'; showOverlay('menu-screen'); });
+
+  document.getElementById('btn-retry-lose').addEventListener('click', () => startGame(levelIdx));
+  document.getElementById('btn-menu-lose').addEventListener('click', () => { state = 'menu'; showOverlay('menu-screen'); });
+})();
+</script>
+</body>
+</html>
